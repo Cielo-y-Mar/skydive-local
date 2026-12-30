@@ -49,6 +49,118 @@ See [docs/architecture.md](docs/architecture.md) for the detailed flow; 中文�
 
 Model weights and compiled `omni-live.exe` / `omni_worker.exe` binaries are **not included** in this repository (size and upstream licenses). You provide them locally.
 
+## Reference hardware configuration: 32GB RAM + RTX 4060 8GB
+
+This project is tuned for **32GB system RAM + RTX 4060 Laptop 8GB (8188 MiB)**. It can run local voice and computer-use at this tier, but VRAM is tight: use the Q3 quantized model and avoid competing GPU workloads.
+
+### Model choice
+
+| File | Size | Verdict |
+|---|---:|---|
+| `MiniCPM-o-5_5-mix_q3gud_im.gguf` | about 14.8 GB (15.5 GB decimal) | **Recommended** |
+| `MiniCPM-o-5_5-Q4_K_M.gguf` | about 20.2 GB (21.2 GB decimal) | Not recommended: too little 32GB RAM headroom and no meaningful Agent gain |
+
+Companion components add about 3.3 GB: vision ~1.06 GB, audio ~0.60 GB, tts ~0.80 GB, token2wav ~0.88 GB.
+
+### `omni-live.exe` launch arguments
+
+The current actual arguments in `skydive/duplex.py`:
+
+```text
+-m models/MiniCPM-o-5_5-gguf/MiniCPM-o-5_5-mix_q3gud_im.gguf
+-ngl 99
+--cpu-moe
+-fa on
+-ctk q8_0
+-ctv q8_0
+-c 8192
+-b 256
+-ub 128
+-t 8
+--seed 123
+--host 127.0.0.1
+--port <random free port>
+```
+
+- `-ngl 99`: offload non-expert layers to the GPU as far as possible.
+- `--cpu-moe`: keep MoE expert FFN weights in CPU RAM — the key to fitting this on 8GB VRAM.
+- `-fa on`: enable Flash Attention.
+- `-ctk q8_0 -ctv q8_0`: Q8 KV cache to lower VRAM usage.
+- `-c 8192`: full-duplex main context.
+- `-b 256 -ub 128`: smaller batches to reduce peak VRAM.
+- `-t 8`: model CPU threads fixed at 8, leaving CPU headroom for OCR, the browser and the console.
+
+### Runtime environment variables
+
+`duplex.py` sets these for the `omni-live.exe` child process:
+
+```text
+LLAMA_PREFETCH_LIMIT=512M
+OMNI_TTS_RETRY_FIRST=1
+OMNI_O5_EAGER_PCM=1
+OMNI_O5_AUDIO_GRACE_MS=120
+OMNI_O5_REQUIRE_PROMPT_CACHE=1
+OMNI_O5_WINDOW_MODE=capacity
+OMNI_O5_DEFAULT_REF_AUDIO=<models>/omni-win-cuda/default_ref_audio.wav
+```
+
+Full-duplex session initialization:
+
+```text
+media_type=2
+duplex_mode=true
+use_tts=true
+fc_mode=false
+token2wav_device=gpu:0
+max_slice_nums=1
+```
+
+### Screenshot task inference context
+
+The shared `omni-live` `/skydive/infer` task context in `omni-live.patch` uses:
+
+```text
+n_ctx=4096
+n_threads=4
+n_batch=128
+n_ubatch=64
+type_k=type_v=q8_0
+flash_attn=enabled
+```
+
+So VRAM simultaneously holds: the full-duplex main context (8192), the screenshot task context (4096), the vision encoder, the audio encoder, and TTS/token2wav. **8GB VRAM is running close to the ceiling**; keep headroom.
+
+### Reference resource usage (measured on an 8GB RTX 4060)
+
+These are earlier full-duplex baseline figures on the same 8GB-VRAM tier; actual numbers will shift after adding the browser console, OCR, Python process and screenshot task context:
+
+| Metric | Q3 mixed | Q4_K_M |
+|---|---:|---:|
+| Model file size | about 15.5 GB | about 21.2 GB |
+| Full-duplex peak VRAM | about 6,750 MiB | about 6,950 MiB |
+| Inference process peak RAM | about 12.36 GiB | about 16.39 GiB |
+| System minimum free RAM | about 7.03 GiB | about 3.38 GiB |
+| Text generation speed | about 30.75 token/s | about 31.61 token/s |
+
+Q4 saves almost no VRAM while using noticeably more RAM; use Q3 and keep RAM for the Agent.
+
+### Operating notes
+
+- Do not run games, OBS, other CUDA/AI programs or another local LLM at the same time.
+- Do not keep many video/web tabs open; if Edge uses too much VRAM, disable browser hardware acceleration.
+- Keep model files on an NVMe SSD; leave Windows virtual memory system-managed or at least 16GB.
+- Keep `LLAMA_PREFETCH_LIMIT=512M` to bound read-ahead.
+- Keep the camera off by default; use single frames or low-frequency capture only when needed to reduce vision-encoder pressure.
+- Leave `DEEPSEEK_API_KEY` empty for fully local operation; it adds no local model RAM.
+
+### Fallback order when VRAM is insufficient
+
+1. Close other GPU consumers first (video-heavy browser tabs, games, OBS, other AI services).
+2. Lower the full-duplex main context from `-c 8192` to `-c 6144` or `-c 4096` (edit the launch arguments in `skydive/duplex.py`, then restart the console).
+3. Lower the screenshot task context `cp.n_ctx=4096` to `2048` (edit `skydive/omni-live.patch`, then rebuild `omni-live.exe`).
+4. Keep `-ctk q8_0 -ctv q8_0`; do not switch to `f16`.
+5. Do not raise `-b/-ub`, `-t`, or vision encoding concurrency/size parameters.
+
 ## Quick start
 
 ```powershell

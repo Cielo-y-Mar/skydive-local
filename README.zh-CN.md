@@ -49,6 +49,118 @@ flowchart TD
 
 模型权重与编译好的 `omni-live.exe` / `omni_worker.exe` **不包含在本仓库中**（体积及上游许可证原因），需要你在本地准备。
 
+## 参考硬件配置：32GB 内存 + RTX 4060 8GB
+
+当前项目按 **32GB 系统内存 + RTX 4060 Laptop 8GB（8188 MiB）** 这一档硬件设计。这个档位可以运行本地语音与 computer-use，但显存比较紧，必须使用 Q3 量化模型，并且不要让其他 GPU 程序争抢显存。
+
+### 模型选择
+
+| 文件 | 大小 | 结论 |
+|---|---:|---|
+| `MiniCPM-o-5_5-mix_q3gud_im.gguf` | 约 14.8 GB（15.5 GB 十进制） | **推荐使用** |
+| `MiniCPM-o-5_5-Q4_K_M.gguf` | 约 20.2 GB（21.2 GB 十进制） | 不推荐，32GB 内存余量太小且不会显著提升 Agent 能力 |
+
+配套组件约占 3.3 GB：vision 约 1.06 GB、audio 约 0.60 GB、tts 约 0.80 GB、token2wav 约 0.88 GB。
+
+### `omni-live.exe` 启动参数
+
+当前 `skydive/duplex.py` 的实际启动参数：
+
+```text
+-m models/MiniCPM-o-5_5-gguf/MiniCPM-o-5_5-mix_q3gud_im.gguf
+-ngl 99
+--cpu-moe
+-fa on
+-ctk q8_0
+-ctv q8_0
+-c 8192
+-b 256
+-ub 128
+-t 8
+--seed 123
+--host 127.0.0.1
+--port <随机空闲端口>
+```
+
+- `-ngl 99`：非专家层尽量放 GPU。
+- `--cpu-moe`：MoE 专家 FFN 放 CPU 内存，这是 8GB 显存能跑起来的关键。
+- `-fa on`：开启 Flash Attention。
+- `-ctk q8_0 -ctv q8_0`：KV Cache 用 Q8，降低显存占用。
+- `-c 8192`：全双工主上下文 8192。
+- `-b 256 -ub 128`：较小批处理，降低显存峰值。
+- `-t 8`：模型 CPU 线程固定为 8，留出 CPU 给 OCR、浏览器和控制台。
+
+### 运行时环境变量
+
+`duplex.py` 为 `omni-live.exe` 子进程设置：
+
+```text
+LLAMA_PREFETCH_LIMIT=512M
+OMNI_TTS_RETRY_FIRST=1
+OMNI_O5_EAGER_PCM=1
+OMNI_O5_AUDIO_GRACE_MS=120
+OMNI_O5_REQUIRE_PROMPT_CACHE=1
+OMNI_O5_WINDOW_MODE=capacity
+OMNI_O5_DEFAULT_REF_AUDIO=<models>/omni-win-cuda/default_ref_audio.wav
+```
+
+全双工会话初始化配置：
+
+```text
+media_type=2
+duplex_mode=true
+use_tts=true
+fc_mode=false
+token2wav_device=gpu:0
+max_slice_nums=1
+```
+
+### 截图任务推理上下文
+
+共享 `omni-live` 的 `/skydive/infer` 任务上下文（`omni-live.patch`）使用：
+
+```text
+n_ctx=4096
+n_threads=4
+n_batch=128
+n_ubatch=64
+type_k=type_v=q8_0
+flash_attn=enabled
+```
+
+因此显存里会同时存在：全双工语音主上下文（8192）、截图任务上下文（4096）、视觉编码器、音频编码器和 TTS/token2wav。**8GB 显存属于压着上限运行**，需要留出余量。
+
+### 参考资源占用（8GB RTX 4060 实测）
+
+以下为此前在同一档 8GB 显存环境下的全双工基准记录；加入浏览器控制台、OCR、Python 进程和截图任务上下文后，实际值会有所浮动：
+
+| 项目 | Q3 混合量化 | Q4_K_M |
+|---|---:|---:|
+| 模型文件大小 | 约 15.5 GB | 约 21.2 GB |
+| 全双工显存峰值 | 约 6,750 MiB | 约 6,950 MiB |
+| 推理进程内存峰值 | 约 12.36 GiB | 约 16.39 GiB |
+| 系统最低可用内存 | 约 7.03 GiB | 约 3.38 GiB |
+| 纯文本生成速度 | 约 30.75 token/s | 约 31.61 token/s |
+
+Q4 基本不节省显存，却明显增加内存占用；应使用 Q3 把内存留给 Agent。
+
+### 运行注意事项
+
+- 不要同时运行游戏、OBS、其他 CUDA/AI 程序或本地大模型。
+- 不要同时打开大量视频/网页标签；如果 Edge 占用显存较多，可在浏览器设置中关闭硬件加速。
+- 模型放在 NVMe SSD 上；Windows 虚拟内存保持系统自动管理，或预留 16GB 以上余量。
+- `LLAMA_PREFETCH_LIMIT=512M` 要保留，避免过度预读。
+- 摄像头默认关闭；需要时再用单帧或低频取帧，减少视觉编码压力。
+- `DEEPSEEK_API_KEY` 留空即完全本地运行，不增加本地模型内存。
+
+### 显存不足时的降级顺序
+
+1. 先关闭其他占用显存的程序（浏览器视频页、游戏、OBS、其他 AI 服务）。
+2. 把全双工主上下文从 `-c 8192` 降到 `-c 6144` 或 `-c 4096`（修改 `skydive/duplex.py` 的启动参数后重启控制台）。
+3. 把截图任务上下文 `cp.n_ctx=4096` 降到 `2048`（修改 `skydive/omni-live.patch` 后重新编译 `omni-live.exe`）。
+4. 保持 `-ctk q8_0 -ctv q8_0`，不要改成 `f16`。
+5. 不要提高 `-b/-ub`、`-t` 或视觉编码的并发/尺寸参数。
+
 ## 快速开始
 
 ```powershell
