@@ -71,6 +71,7 @@ _start_lock = threading.Lock()
 _runner = None
 _run_id = ""
 _voice = None
+_chat_lock = threading.Lock()
 def connected(sid):
     return bool(sid and _voice and _voice.active and _voice.endpoint and
                 _voice.sid == sid and not _voice.cancel.is_set())
@@ -78,6 +79,25 @@ def connected(sid):
 
 def busy():
     return _runner is not None and _runner.poll() is None
+
+
+def _chat_reply(text):
+    """Natural-language reply for typed chat (not a computer-use task)."""
+    instruction = (
+        "你是运行在本机的 Windows 语音/电脑操作助手。现在是打字聊天，不是执行电脑任务。"
+        "忽略附带的空白占位图片，不需要输出 JSON 或动作，不要调用工具。"
+        "请用自然、简洁的中文直接回答用户，不超过 100 字：\n"
+    )
+    if _voice and _voice.active:
+        if not _voice.endpoint:
+            return "语音模型正在加载，请稍候再试。"
+        from .minicpm import infer
+        from PIL import Image
+        port, token = _voice.endpoint
+        blank = Image.new("RGB", (64, 64), (255, 255, 255))
+        return infer(port, token, instruction + str(text)[:800], blank).strip()
+    from .minicpm import chat_standalone
+    return chat_standalone(text)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,6 +165,23 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if not self._local() or self.headers.get("Origin") not in (None, "http://" + self.headers.get("Host", "")):
             return self._json({"error": "不允许跨站控制"}, 403)
+        if path == "/api/route_text":
+            payload = self._payload()
+            text = str(payload.get("text", "")).strip()
+            if not text:
+                return self._json({"error": "text required"}, 400)
+            from .intent import classify
+            intent = classify(text, None)
+            if intent in ("act", "review"):
+                return self._json({"intent": intent})
+            if busy():
+                return self._json({"intent": "chat", "reply": "当前正在执行桌面任务，请等任务结束后再聊天。"})
+            with _chat_lock:
+                try:
+                    reply = _chat_reply(text)
+                except Exception as exc:
+                    return self._json({"intent": "chat", "reply": "本地模型暂时不可用：" + str(exc)[:120]})
+            return self._json({"intent": "chat", "reply": reply or "（没有生成回复）"})
         if path == "/api/task-stop":
             sid = self.headers.get("X-Voice")
             turn = self.headers.get("X-Turn", "")

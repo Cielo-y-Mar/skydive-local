@@ -479,6 +479,17 @@ class DesktopUI:
         threading.Thread(target=self._submit_text, args=(text,), daemon=True).start()
 
     def _submit_text(self, text):
+        try:
+            routed = _post_json("/api/route_text", {"text": text}, timeout=150)
+        except Exception as exc:
+            self._ui(lambda: self._out_append(f"提交失败：{exc}", "fail"))
+            self._ui(lambda: self._set_state("提交失败", RED))
+            return
+        if routed.get("intent") == "chat":
+            reply = str(routed.get("reply") or "（没有生成回复）")
+            self._ui(lambda r=reply: self._out_append("助手：" + r, "system"))
+            self._ui(lambda: self._set_state("待命", DIM))
+            return
         payload = dict(command=text, auto=True, dry_run=False, brain="minicpm",
                        planner="local", frontend="desktop")
         if self.sid:

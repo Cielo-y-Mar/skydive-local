@@ -14,7 +14,7 @@ from .taskflow import compact, direct, normalize, target, TARGETS
 STOP = re.compile(r"^(?:请|快|先|赶快|好了|好)?(?:停|停止|暂停|停下|停一下|先停|住手|取消|别动|不用了|算了|不要再操作|别再操作|不要操作|取消任务|停止操作|stop)(?:一下|吧|了|操作|任务|执行|现在|桌面任务|当前任务)*$", re.I)
 SENSITIVE = re.compile(r"确认|确定|同意|发送|發送|提交|购买|下单|转账|支付|付款|删除|刪除|清空|卸载|格式化|密码|密碼|验证码|密钥|关机|重启|命令行|终端|脚本|powershell|cmd|sudo|转钱|发布|发给|发邮件|发消息|登录|账号|授权|send |delete |password|pay ", re.I)
 QUESTION = re.compile(r"不要点|别再|别操作|能做什么|已经|刚才|刚刚|昨天|打开了|点击了|我说的是|比如|怎么|怎麼|如何|为什么|為什麼|你会不会|你能做什么|能不能教|告诉我|解释|假如|如果|举例|别点|别打开|不要|不需要|不用|无需|别帮|我想知道|what is|how to|don't ", re.I)
-ACTION = re.compile(r"访问|进入|帮我把|往下翻|往上翻|往下滑|点开|点那个|点左|点右|点这个|下一个标签|打开|打開|启动|切换|切換|滚动|滾動|向下|向上|翻页|点击|點擊|点一下|點一下|输入|輸入|复制|粘贴|貼上|选中|選中|查找|搜索|搜尋|放大|缩小|最小化|最大化|返回上一页|截屏|截圖|帮我|幫我|请你|請你|帮忙|移动鼠标|按下|按一下|选项卡|open |click |scroll |type |switch |search ", re.I)
+ACTION = re.compile(r"访问|进入|帮我把|往下翻|往上翻|往下滑|点开|点那个|点左|点右|点这个|下一个标签|打开|打開|启动|切换|切換|滚动|滾動|向下|向上|翻页|点击|點擊|点一下|點一下|输入|輸入|复制|粘贴|貼上|选中|選中|查找|搜索|搜尋|放大|缩小|最小化|最大化|返回上一页|截屏|截圖|帮我|幫我|请你|請你|帮忙|移动鼠标|按下|按一下|选项卡|整理|移动|重命名|播放|暂停|新建|创建|编辑|修改|查看|显示|隐藏|拖动|保存|读取|列出|open |click |scroll |type |switch |search ", re.I)
 # Only leading question / negation / hypothetical phrasing short-circuits the
 # model. A question word inside an imperative ("搜索如何做红烧肉") must not turn
 # a real search request into chat.

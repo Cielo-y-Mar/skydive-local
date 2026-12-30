@@ -194,7 +194,7 @@ or double-click `start-desktop.cmd` at the repository root. It starts/reuses the
 
 - **Top floating input bar**: text input on the left; **语音** (Voice) and **发送** (Send) buttons on the right.
   - **语音**: joins the existing full-duplex voice session for continuous speech; click again to stop.
-  - **发送** / Enter: submits the typed text as one task to the same runner.
+  - **发送** / Enter: the local Q3 first distinguishes ordinary chat from a computer task; ordinary chat (e.g. “你好，你是？”) is answered directly in the output panel, while explicit computer tasks go to the same runner.
 - **Bottom-right output panel**: out of the way of your main work, showing model reply text, the model-decided computer task, and execution results (`操作已完成`, `操作已停止`, `操作未完成` plus a detailed summary).
 - Drag the bar by `⋮⋮`; right-click the bar to quit; `Ctrl+Q` also exits.
 - Voice reuses the existing VoiceHub full-duplex path; typed tasks reuse `/api/start` and the `computer_use` runner; the web console remains intact.

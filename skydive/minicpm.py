@@ -271,6 +271,64 @@ class OmniBrain:
         raise InterruptedError("已急停")
 
 
+def chat_standalone(text, timeout=120):
+    """Answer one typed chat turn with the standalone Q3 vision worker."""
+    check_install()
+    from PIL import Image
+    with tempfile.TemporaryDirectory(prefix="skydive-chat-") as td:
+        folder = Path(td)
+        env = dict(os.environ, LLAMA_PREFETCH_LIMIT="512M")
+        env["PATH"] = str(CUDA) + os.pathsep + env["PATH"]
+        env.pop("OMNI_VISION_CPU", None)
+        Image.new("RGB", (64, 64), (255, 255, 255)).save(folder / "screen.jpg")
+        prompt = (
+            "你是运行在本机的 Windows 语音/电脑操作助手。现在是打字聊天，不是执行电脑任务。"
+            "忽略附带的空白占位图片，不需要输出 JSON 或动作，不要调用工具。"
+            "请用自然、简洁的中文直接回答用户，不超过 100 字：\n" + str(text)[:800]
+        )
+        (folder / "prompt.txt").write_text(prompt.replace("<|", "＜|"), encoding="utf8")
+        proc = subprocess.Popen(
+            [str(WORKER), str(MODEL), str(VISION)], cwd=folder, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        q = queue.Queue()
+
+        def reader():
+            for line in proc.stdout:
+                if b"SKYDIVE_READY" in line:
+                    q.put(True)
+                    return
+            q.put(False)
+
+        threading.Thread(target=reader, daemon=True).start()
+        try:
+            proc.stdin.write(b"infer\n")
+            proc.stdin.flush()
+            try:
+                ready = q.get(timeout=timeout)
+            except queue.Empty:
+                raise TimeoutError("本地文本模型回答超时")
+            if not ready:
+                raise RuntimeError("本地文本模型进程退出，请检查显存和模型文件")
+            return (folder / "answer.txt").read_text(encoding="utf8").strip()
+        finally:
+            try:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=10)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+            try:
+                proc.stdin.close()
+                proc.stdout.close()
+            except Exception:
+                pass
+
+
 def infer(endpoint, secret, prompt, img=None):
     data = io.BytesIO()
     data.write(prompt.replace("<|", "＜|").encode("utf8") + b"\0")
