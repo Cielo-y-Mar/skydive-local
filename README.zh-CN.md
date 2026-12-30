@@ -2,54 +2,54 @@
 
 [English](README.md) | **简体中文**
 
-**A local, full-duplex voice + computer-use agent for Windows.**  
-Talk to your PC, let a local multimodal model hear you, see your screen, and operate real mouse/keyboard — while everything stays on your machine by default.
+**一个运行在 Windows 上的本地全双工语音 + Computer-Use 智能体。**  
+你可以直接对电脑说话，让本地多模态模型听见你、看懂屏幕，并通过真实的鼠标键盘操作电脑——默认情况下一切都在本机完成。
 
-> **Status: experimental preview (alpha).** The voice-control chain and computer-use loop are usable and covered by offline tests, but this is an actively evolving local-agent prototype. It is not a polished consumer product.
+> **状态：实验性预览版（alpha）。** 语音控制链和 computer-use 回路已经可用，并有离线测试覆盖；但这是一个仍在快速迭代的本地智能体原型，不是打磨完成的消费级产品。
 
-## Features
+## 功能特性
 
-- **Native full-duplex voice loop** — MiniCPM-o 5.5 Q3 (`omni-live`) receives raw microphone audio and speaks back directly. Whisper is **not** part of the main voice-control path.
-- **Model-driven control** — the full-duplex model replies with `【执行】<task>` to request a task, or `【停止】` to stop one. The harness parses the model's own output; no separate ASR transcript is needed.
-- **General computer-use loop** — screenshot → OCR text candidates → model picks one action → validated `computer_use` input injection → wait for screen to settle → compare before/after → feed the result back to the model.
-- **Grounding for clicks** — visible text is indexed as `E1…En`; the model can return `{"action":"click_id","id":11}`, which resolves to the OCR box center instead of guessing raw coordinates.
-- **Broad action set** — `click`, `double_click`, `right_click`, `drag`, `scroll`, `type`, `key`, `hotkey`, `wait`, `activate_window`, `launch`, `click_text`, `click_id`.
-- **Start-Menu app launching** — open registered targets (browser, notepad, calculator, bilibili) or any installed Start-Menu `.lnk` by name. Model-supplied executable paths are rejected.
-- **Recovery and safety rails** — user-input pause, double-Esc emergency stop, stop flag, repeated-no-effect guard, bounded retries, per-voice-action permission gate, dangerous typed-text warning.
-- **Optional cloud planning** — DeepSeek can help with complex text sub-goals when enabled; fully local mode works without it.
-- **Web console** — `http://127.0.0.1:8765` shows live preview, task status, logs, mic/camera selection, and stop controls.
+- **原生全双工语音回路**：MiniCPM-o 5.5 Q3（`omni-live`）直接接收麦克风原始音频并原生语音回复。主语音控制流程中**不使用 Whisper**。
+- **模型自主控制**：全双工模型通过回复 `【执行】<任务>` 表示需要执行电脑任务，回复 `【停止】` 表示停止。控制台解析模型自己的输出，不需要额外的 ASR 转写文字。
+- **通用 computer-use 回路**：截屏 → OCR 文字候选 → 模型选择一个动作 → 校验后通过 `computer_use` 注入真实键鼠 → 等待界面稳定 → 比较动作前后画面 → 把结果反馈给模型决定下一步。
+- **点击定位增强**：屏幕上的可见文字被编号为 `E1…En`；模型可以返回 `{"action":"click_id","id":11}`，执行层直接把对应 OCR 文字框中心换算成物理坐标再点击，而不是凭空猜坐标。
+- **丰富的动作集**：`click`、`double_click`、`right_click`、`drag`、`scroll`、`type`、`key`、`hotkey`、`wait`、`activate_window`、`launch`、`click_text`、`click_id`。
+- **开始菜单应用启动**：可打开已登记目标（浏览器、记事本、计算器、哔哩哔哩），也可按名称打开任意已安装的开始菜单 `.lnk` 应用；拒绝模型提供的可执行文件路径。
+- **失败恢复与安全护栏**：用户键鼠输入时暂停、双击 `Esc` 急停、停止标志、重复无效动作拦截、有限重试、语音动作权限闸门、危险输入文本拦截。
+- **可选云端规划**：启用 DeepSeek 后可协助拆解复杂文字子目标；不启用也能完全本地运行。
+- **Web 控制台**：`http://127.0.0.1:8765` 提供实时预览、任务状态、日志、麦克风/摄像头选择和停止按钮。
 
-## Architecture
+## 架构
 
 ```mermaid
 flowchart TD
-    U["You speak / type a task"] --> Q3["MiniCPM-o 5.5 Q3<br/>full-duplex: hears audio, replies with voice"]
-    Q3 -->|"normal chat"| V["Voice reply"]
-    Q3 -->|"【停止】"| S["Stop current task"]
-    Q3 -->|"【执行】task"| R["computer_use runner"]
-    U -->|"text task"| R
-    R --> OBS["Screenshot + coordinate grid + OCR E1…En candidates"]
-    OBS --> DEC["Q3 vision decision (shared weights, separate task context)"]
-    DEC --> VAL["Validate JSON + safety/duplicate gates"]
-    VAL --> ACT["SendInput / launch / click_id resolution"]
-    ACT --> SET["Wait for UI to settle, compare frames"]
-    SET -->|"feedback"| R
-    SET -->|"done / failed / stopped"| LOG["session logs + web console + result readout"]
+    U["用户说话 / 输入任务"] --> Q3["MiniCPM-o 5.5 Q3<br/>全双工：直接听音频并语音回复"]
+    Q3 -->|"普通聊天"| V["语音回复"]
+    Q3 -->|"【停止】"| S["停止当前任务"]
+    Q3 -->|"【执行】任务"| R["computer_use 执行器"]
+    U -->|"文字任务"| R
+    R --> OBS["截屏 + 坐标网格 + OCR E1…En 候选"]
+    OBS --> DEC["Q3 视觉决策（共享权重，独立任务上下文）"]
+    DEC --> VAL["校验 JSON + 安全/重复动作闸门"]
+    VAL --> ACT["SendInput 键鼠 / 启动应用 / click_id 解析"]
+    ACT --> SET["等待界面稳定，比较前后帧"]
+    SET -->|"反馈"| R
+    SET -->|"done / failed / stopped"| LOG["会话日志 + Web 控制台 + 结果播报"]
 ```
 
-详细流程见 [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)；English version: [docs/architecture.md](docs/architecture.md).
+详细流程见 [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)；英文版：[docs/architecture.md](docs/architecture.md)。
 
-## Requirements
+## 环境要求
 
 - Windows 10/11 x64
 - Python 3.11+
-- NVIDIA GPU recommended (7–8 GB VRAM or more for the quantized MiniCPM-o 5.5 Q3 stack); CUDA runtime DLLs required by `omni-live.exe`
-- Chrome or Edge for the console UI and microphone permission
-- Microphone; camera optional (default off)
+- 推荐 NVIDIA 显卡（量化后的 MiniCPM-o 5.5 Q3 整套模型建议 7–8 GB 或以上显存）；`omni-live.exe` 需要 CUDA 运行时 DLL
+- Chrome 或 Edge 浏览器（用于控制台界面和麦克风授权）
+- 麦克风；摄像头可选（默认关闭）
 
-Model weights and compiled `omni-live.exe` / `omni_worker.exe` binaries are **not included** in this repository (size and upstream licenses). You provide them locally.
+模型权重与编译好的 `omni-live.exe` / `omni_worker.exe` **不包含在本仓库中**（体积及上游许可证原因），需要你在本地准备。
 
-## Quick start
+## 快速开始
 
 ```powershell
 git clone https://github.com/Cielo-y-Mar/skydive-local.git
@@ -60,28 +60,28 @@ py -3.11 -m venv .venv
 pip install -r requirements.txt
 
 copy .env.example .env
-# Edit .env if your model/bin locations differ.
+# 如果你的模型或二进制路径不同，请修改 .env。
 python -m skydive.webapp --open
 ```
 
-Then open <http://127.0.0.1:8765>, press `Ctrl+F5`, click **开始对话并允许操作**, allow microphone/camera permissions, and speak. Use `stop` / **只停操作** / double-`Esc` to stop a running task.
+然后打开 <http://127.0.0.1:8765>，按 `Ctrl+F5`，点击 **开始对话并允许操作**，允许麦克风/摄像头权限后直接说话。需要停止正在执行的任务时，可说“停止操作”、点击 **只停操作**，或双击 `Esc`。
 
-`start.cmd` is a convenience launcher for Windows.
+`start.cmd` 是 Windows 下的便捷启动脚本。
 
-### Expected local layout
+### 本地目录布局
 
-The code reads paths from environment variables (`.env` is loaded by `start.cmd`; export variables manually if you launch Python directly):
+代码从环境变量读取路径（`start.cmd` 会加载 `.env`；如果直接运行 Python，请自行导出这些环境变量）：
 
-| Variable | Default | Meaning |
+| 环境变量 | 默认值 | 说明 |
 |---|---|---|
-| `SKYDIVE_OMNI_ROOT` | `./models` | Root containing model and CUDA runtime directories |
-| `SKYDIVE_OMNI_LIVE` | `./bin/omni-live.exe` | Patched full-duplex Omni server |
-| `SKYDIVE_OMNI_WORKER` | `./bin/omni_worker.exe` | Standalone task worker (used when no voice session is active) |
-| `SKYDIVE_PORT` | `8765` | Local console port |
-| `SKYDIVE_DEEPSEEK_MODEL` | `deepseek-v4-pro` | Optional cloud planner model |
-| `DEEPSEEK_API_KEY` | empty | Optional; leave empty for fully local operation |
+| `SKYDIVE_OMNI_ROOT` | `./models` | 模型目录和 CUDA 运行时目录的根路径 |
+| `SKYDIVE_OMNI_LIVE` | `./bin/omni-live.exe` | 已打补丁的全双工 Omni 服务端 |
+| `SKYDIVE_OMNI_WORKER` | `./bin/omni_worker.exe` | 独立任务推理进程（无实时语音会话时使用） |
+| `SKYDIVE_PORT` | `8765` | 本地控制台端口 |
+| `SKYDIVE_DEEPSEEK_MODEL` | `deepseek-v4-pro` | 可选的云端规划模型 |
+| `DEEPSEEK_API_KEY` | 空 | 可选；留空即完全本地运行 |
 
-Place models as:
+模型目录按如下结构放置：
 
 ```text
 models/
@@ -101,60 +101,60 @@ bin/
 └─ omni_worker.exe
 ```
 
-Download the MiniCPM-o 5.5 weights from their official source and follow its model license. To build the Omni binaries, use the `llama.cpp-omni` fork (Windows patch and `tools/server` from commit `de250a9` are the reference), apply `skydive/omni-live.patch` to `tools/server/server-omni.cpp`, compile a CUDA-enabled build, and place the outputs in `bin/`. `skydive/omni_worker.cpp` is the standalone worker source.
+请从官方来源下载 MiniCPM-o 5.5 权重并遵守其模型许可证。要构建 Omni 二进制，可基于 `llama.cpp-omni` fork（参考提交 `de250a9` 及其 Windows 补丁与 `tools/server`）：对 `tools/server/server-omni.cpp` 应用 `skydive/omni-live.patch`，编译启用 CUDA 的版本，并把输出放到 `bin/`。`skydive/omni_worker.cpp` 是独立任务推理进程的源码。
 
-## Using it
+## 使用方法
 
-### Voice
+### 语音
 
-Say things like:
+可以直接说：
 
 - “帮我打开记事本，写一句你好世界并保存”
 - “把当前页面往下滚动一点”
 - “点击屏幕上关于主播人的视频”
-- “停止操作” / click **只停操作** / double-`Esc`
+- “停止操作” / 点击 **只停操作** / 双击 `Esc`
 
-The full-duplex model hears raw audio. When it decides this is a computer task, it emits `【执行】...`; the runner receives that task string and drives the vision loop. Performance of the `【执行】` convention depends on model prompt adherence — this is why the project is labeled experimental.
+全双工模型直接听原始音频。当它判断这是一项电脑操作任务时，会输出 `【执行】...`；runner 收到模型自己给出的任务字符串后进入视觉执行回路。控制标记的遵循程度取决于模型对系统提示的执行情况——这也是本项目标记为实验性预览版的原因。
 
-### Text task
+### 文字任务
 
-Use the text box at the bottom of the console. By default the text-task path is in **dry-run / rehearsal** mode; uncheck “文字任务单步演练” to actually operate the mouse/keyboard. Watch the preview and status pill; use `Esc` twice in an emergency.
+使用控制台底部的文字输入框。默认情况下文字任务处于 **单步演练**（dry-run）模式；取消勾选“文字任务单步演练”后才会真正操作鼠标和键盘。执行时请观察预览画面和状态栏；紧急情况双击 `Esc`。
 
-### Optional planner
+### 可选规划器
 
-DeepSeek is text-only planning support. Without `DEEPSEEK_API_KEY` keep planner mode **仅本地**. When enabled, only task text and fixed prompts are sent; screenshots/audio are not included.
+DeepSeek 只提供文字任务规划辅助。没有 `DEEPSEEK_API_KEY` 时，请把规划模式保持为 **仅本地**。启用后只发送任务文字和固定提示词，不包含截图或音频。
 
-## Safety
+## 安全说明
 
-This software injects real mouse and keyboard events into your desktop. Run it only in controlled environments you own, close sensitive documents first, and supervise autonomous tasks. Keep the emergency stop reachable. The model can still make mistakes or follow unintended on-screen instructions; review model outputs and logs. Sensitive actions (send/delete/pay/login etc.) require user review paths; do not rely on this preview for unattended operation.
+本软件会向桌面注入真实的鼠标和键盘事件。请只在你自己控制的受信任环境中使用，先关闭敏感文档，并在执行自主任务时全程监督，保持急停方式触手可及。模型仍可能出错，或受到屏幕内容误导；请检查模型输出与日志。发送、删除、支付、登录等敏感操作走人工确认路径，不要用这个预览版进行无人值守操作。
 
-## Tests
+## 测试
 
-Offline regression tests (no real desktop input, browser or network):
+离线回归测试不涉及真实桌面输入、浏览器或网络：
 
 ```powershell
 python -B -m skydive.test_conversation
 ```
 
-Expected: 20 tests passing on the current preview. Tests cover the full-duplex `【执行】`/`【停止】` parser, OCR candidate `click_id` resolution, action validation, no-op/repeat recovery, launch permission, and deterministic helpers.
+当前预览版预期为 **20 项测试全部通过**。测试覆盖全双工 `【执行】`/`【停止】` 解析、OCR 候选 `click_id` 解析、动作校验、无变化/重复动作恢复、应用启动权限以及确定性辅助函数。
 
-## Project layout
+## 项目结构
 
 ```text
-skydive/        full-duplex voice hub, runner, OCR grounding, web console
-computer_use/   screenshot, DPI-aware SendInput, windows, OCR, annotation
-docs/           architecture
+skydive/        全双工语音中枢、runner、OCR 定位、Web 控制台
+computer_use/   截屏、感知 DPI 的 SendInput、窗口、OCR、标注
+docs/           架构说明
 tests           skydive/test_conversation.py
 ```
 
-## Limitations / roadmap
+## 已知限制与路线图
 
-- Tested on a specific local Windows setup with MiniCPM-o 5.5 Q3 via `omni-live`; other GPUs/models need validation.
-- Per-step latency is dominated by local Q3 vision inference (~10–20+ s on the reference machine), plus on-demand OCR (~7 s per frame at 1280 px).
-- Full-duplex `【执行】` protocol compliance should be re-verified after changing model prompts/system text.
-- Window-focus checks and browser accessibility vary across apps/windows; OCR candidate grounding is the preferred path for visible text targets.
-- No model weights, binaries, API keys or personal configs are distributed here.
+- 目前只在特定 Windows 环境和 `omni-live` + MiniCPM-o 5.5 Q3 配置下验证；其他显卡/模型需要另行测试。
+- 每步延迟主要来自本地 Q3 视觉推理（参考机器约 10–20+ 秒），加上按需 OCR（1280 像素长边每帧约 7 秒）。
+- 修改系统提示后，需要重新验证全双工模型是否仍稳定遵循 `【执行】` 控制约定。
+- 不同应用/窗口的前台检测和浏览器无障碍接口表现不一致；对可见文字目标，优先使用 OCR 候选定位。
+- 仓库不包含模型权重、可执行二进制、API Key 或个人配置。
 
-## License
+## 许可证
 
 采用 **MIT + NO CLAUDE License（MITNC-1.0，SPDX: `LicenseRef-MITNC-1.0`）** — 见 [LICENSE](LICENSE)。这是 MIT 风格许可，但明确排除 Anthropic, PBC 及其关联方 / Claude 系统；其他用户仍可免费使用、修改、分发和商用。它属于源码可见许可证，不是 OSI 认可的开源许可证。许可文本改编自 [the-shop/mitnc v1.0](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)。第三方组件与模型权重仍遵循各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
