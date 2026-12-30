@@ -1,5 +1,7 @@
 # Skydive Local
 
+**English** | [简体中文](README.zh-CN.md)
+
 **A local, full-duplex voice + computer-use agent for Windows.**  
 Talk to your PC, let a local multimodal model hear you, see your screen, and operate real mouse/keyboard — while everything stays on your machine by default.
 
@@ -35,7 +37,7 @@ flowchart TD
     SET -->|"done / failed / stopped"| LOG["session logs + web console + result readout"]
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the detailed flow.
+See [docs/architecture.md](docs/architecture.md) for the detailed flow; 中文版：[docs/architecture.zh-CN.md](docs/architecture.zh-CN.md).
 
 ## Requirements
 
@@ -50,7 +52,7 @@ Model weights and compiled `omni-live.exe` / `omni_worker.exe` binaries are **no
 ## Quick start
 
 ```powershell
-git clone <your-fork-or-this-repo-url> skydive-local
+git clone https://github.com/Cielo-y-Mar/skydive-local.git
 cd skydive-local
 
 py -3.11 -m venv .venv
@@ -62,7 +64,7 @@ copy .env.example .env
 python -m skydive.webapp --open
 ```
 
-Then open <http://127.0.0.1:8765>, press `Ctrl+F5`, click **开始对话并允许操作**, allow microphone/camera permissions, and speak. Use `stop` / **只停操作** / double-`Esc` to stop a running task.
+Then open <http://127.0.0.1:8765>, press `Ctrl+F5`, click **开始对话并允许操作** (Start conversation and allow operations), allow microphone/camera permissions, and speak. Use `stop` / **只停操作** (Stop operation only) / double-`Esc` to stop a running task.
 
 `start.cmd` is a convenience launcher for Windows.
 
@@ -99,7 +101,7 @@ bin/
 └─ omni_worker.exe
 ```
 
-Download the MiniCPM-o 5.5 weights from their official source and follow its model license. To build the Omni binaries, use the `llama.cpp-omni` fork (Windows patch and `tools/server` from commit `de250a9` are the reference), apply `skydive/omni-live.patch` to `tools/server/server-omni.cpp`, compile a CUDA-enabled build, and place the outputs in `bin/`. `skydive/omni_worker.cpp` is the standalone worker source.
+Download the MiniCPM-o 5.5 weights from their official source and follow its model license. To build the Omni binaries, use the `llama.cpp-omni` fork (the Windows patch and `tools/server` from commit `de250a9` are the reference), apply `skydive/omni-live.patch` to `tools/server/server-omni.cpp`, compile a CUDA-enabled build, and place the outputs in `bin/`. `skydive/omni_worker.cpp` is the standalone worker source.
 
 ## Using it
 
@@ -107,20 +109,20 @@ Download the MiniCPM-o 5.5 weights from their official source and follow its mod
 
 Say things like:
 
-- “帮我打开记事本，写一句你好世界并保存”
-- “把当前页面往下滚动一点”
-- “点击屏幕上关于主播人的视频”
-- “停止操作” / click **只停操作** / double-`Esc`
+- “帮我打开记事本，写一句你好世界并保存” (Open Notepad, write "Hello World", and save it)
+- “把当前页面往下滚动一点” (Scroll the current page down a bit)
+- “点击屏幕上关于主播人的视频” (Click the video about the streamer on screen)
+- “停止操作” (Stop) / click **只停操作** / double-`Esc`
 
 The full-duplex model hears raw audio. When it decides this is a computer task, it emits `【执行】...`; the runner receives that task string and drives the vision loop. Performance of the `【执行】` convention depends on model prompt adherence — this is why the project is labeled experimental.
 
 ### Text task
 
-Use the text box at the bottom of the console. By default the text-task path is in **dry-run / rehearsal** mode; uncheck “文字任务单步演练” to actually operate the mouse/keyboard. Watch the preview and status pill; use `Esc` twice in an emergency.
+Use the text box at the bottom of the console. By default the text-task path is in **dry-run / rehearsal** mode; uncheck “文字任务单步演练” (single-step rehearsal for text tasks) to actually operate the mouse/keyboard. Watch the preview and status pill; use `Esc` twice in an emergency.
 
 ### Optional planner
 
-DeepSeek is text-only planning support. Without `DEEPSEEK_API_KEY` keep planner mode **仅本地**. When enabled, only task text and fixed prompts are sent; screenshots/audio are not included.
+DeepSeek is text-only planning support. Without `DEEPSEEK_API_KEY` keep planner mode **仅本地** (Local only). When enabled, only task text and fixed prompts are sent; screenshots/audio are not included.
 
 ## Safety
 
@@ -155,4 +157,4 @@ tests           skydive/test_conversation.py
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Third-party components and model weights keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Source-available under **MIT License (Non-Commercial)** — see [LICENSE](LICENSE). This is a custom MIT + NonCommercial license (MIT-NC), not an OSI-approved SPDX license; commercial use requires prior written permission from the copyright holder. Third-party components and model weights keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

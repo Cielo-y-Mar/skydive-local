@@ -20,5 +20,5 @@ obtain them from their upstream sources and comply with their licenses.
 - **DeepSeek API** — optional; not required for local operation. API usage is
   subject to the provider's terms.
 
-The MIT license in this repository applies only to the original source code in
-this repository, not to third-party models, binaries, or upstream code.
+The MIT-NC license in this repository applies only to the original source code
+in this repository, not to third-party models, binaries, or upstream code.
