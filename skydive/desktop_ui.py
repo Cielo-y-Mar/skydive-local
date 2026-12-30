@@ -113,7 +113,7 @@ class DesktopUI:
 
     # ---------------- layout ----------------
     def _build_bar(self):
-        w, h = 900, 56
+        w, h = 980, 56
         x = max(0, (self.sw - w) // 2)
         y = 14
         self.bar = tk.Toplevel(self.root)
@@ -152,11 +152,18 @@ class DesktopUI:
         )
         self.send_btn.pack(side="left", padx=(0, 8), pady=7)
 
+        self.exit_btn = tk.Button(
+            self.bar, text="退出", command=self.quit,
+            bg="#5a2d33", fg="#ffd6d6", activebackground="#7a3941", activeforeground="white",
+            font=FONT_BOLD, relief="flat", cursor="hand2", width=6, height=2,
+        )
+        self.exit_btn.pack(side="left", padx=(0, 8), pady=7)
+
         # right click anywhere on the bar -> quit
         menu = tk.Menu(self.bar, tearoff=0)
         menu.add_command(label="退出桌面前端", command=self.quit)
         self._menu = menu
-        for widget in (self.bar, drag, self.entry, self.voice_btn, self.send_btn):
+        for widget in (self.bar, drag, self.entry, self.voice_btn, self.send_btn, self.exit_btn):
             widget.bind("<Button-3>", lambda e: self._menu.tk_popup(e.x_root, e.y_root), add="+")
 
     def _build_output_panel(self):
