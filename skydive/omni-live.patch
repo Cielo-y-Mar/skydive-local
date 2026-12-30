@@ -1,0 +1,128 @@
+--- a/tools/server/server-omni.cpp
++++ b/tools/server/server-omni.cpp
+@@ -121,6 +121,103 @@
+     std::string temp_root;            // process-owned WS output root
+ };
+ 
++
++bool omni_image_embed_make_chunks_with_filename(vision_ctx*, int, std::string, std::vector<std::vector<float>>&);
++
++// Dedicated task KV state. Only the weights and the serialized image encoder
++// are shared with the streaming session. Never hold its lock during generation.
++struct desktop_inference {
++    std::mutex gate;
++    std::shared_ptr<omni_models> owner;
++    std::unique_ptr<llama_context,decltype(&llama_free)> task{nullptr,llama_free};
++    std::string run(omni_server_state &state, const std::string &body) {
++        std::lock_guard<std::mutex> guard(gate);
++        auto split=body.find('\0');
++        if (split==std::string::npos || split==0 || split>20000 || body.size()>3000000)
++            throw std::runtime_error("bad task payload");
++        auto prompt=body.substr(0,split);
++        std::vector<std::vector<float>> chunks;
++        std::shared_ptr<omni_models> shared;
++        {
++            std::lock_guard<std::mutex> lock(state.octx_mutex);
++            if (!state.octx || !state.octx->shared_models || !state.octx->shared_models->llm)
++                throw std::runtime_error("voice session not ready");
++            shared=state.octx->shared_models;
++            if (split+1<body.size()) {
++                std::ofstream image("task.jpg",std::ios::binary);
++                image.write(body.data()+split+1,body.size()-split-1);
++                image.close();
++                bool ok=image && state.octx->ctx_vision &&
++                    omni_image_embed_make_chunks_with_filename(state.octx->ctx_vision,4,"task.jpg",chunks);
++                std::remove("task.jpg");
++                if (!ok || chunks.empty()) throw std::runtime_error("cannot encode screenshot");
++            }
++        }
++        if (shared!=owner || !task) {
++            task.reset();
++            owner=shared;
++            auto cp=llama_context_default_params();
++            cp.n_ctx=4096;
++            cp.n_threads=cp.n_threads_batch=4;
++            cp.n_batch=128;
++            cp.n_ubatch=64;
++            cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
++            cp.type_k=cp.type_v=GGML_TYPE_Q8_0;
++            task.reset(llama_init_from_model(shared->llm.get(),cp));
++            if (!task) throw std::runtime_error("cannot allocate task context");
++        }
++        auto model=shared->llm.get();
++        auto vocab=llama_model_get_vocab(model);
++        auto ctx=task.get();
++        llama_memory_clear(llama_get_memory(ctx),true);
++        int past = 0;
++        auto feed = [&](const std::string &s, bool bos=false) {
++            std::vector<llama_token> ids(6000);
++            int n=llama_tokenize(vocab,s.data(),(int)s.size(),ids.data(),(int)ids.size(),bos,true);
++            if (n<=0 || past+n>3800) throw std::runtime_error("context limit");
++            for (int i=0;i<n;i+=128) {
++                if (llama_decode(ctx,llama_batch_get_one(ids.data()+i,std::min(128,n-i)))) throw std::runtime_error("text decode");
++            }
++            past+=n;
++        };
++        feed("<|im_start|>user\n",true);
++        for (size_t i=0;i<chunks.size();++i) {
++            feed(i ? "<slice>" : "<image>");
++            int dim=llama_model_n_embd(model);
++            if (chunks[i].size()%dim) throw std::runtime_error("task decode failed");
++            int count=(int)chunks[i].size()/dim;
++            if (past+count>3800) throw std::runtime_error("task decode failed");
++            for (int j=0;j<count;j+=128) {
++                llama_batch batch{};
++                batch.n_tokens=std::min(128,count-j);
++                batch.embd=chunks[i].data()+j*dim;
++                int dims=llama_n_pos_per_embd(model);
++                std::vector<llama_pos> pos(dims*batch.n_tokens);
++                for (int k=0;k<(int)pos.size();k++) pos[k]=past+k%batch.n_tokens;
++                batch.pos=pos.data();
++                if (llama_decode(ctx,batch)) throw std::runtime_error("task decode failed");
++                past+=batch.n_tokens;
++            }
++            feed(i ? "</slice>" : "</image>");
++        }
++        feed("\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n");
++        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
++        std::string result;
++        for (int i=0;i<(chunks.empty()?8:112);i++) {
++            auto tok=llama_sampler_sample(sampler.get(),ctx,-1);
++            if (llama_vocab_is_eog(vocab,tok)) break;
++            char buf[2048];
++            int n=llama_token_to_piece(vocab,tok,buf,sizeof(buf),0,true);
++            if (n<0) throw std::runtime_error("task decode failed");
++            result.append(buf,n);
++            if (llama_decode(ctx,llama_batch_get_one(&tok,1))) throw std::runtime_error("task decode failed");
++        }
++
++
++        return result;
++    }
++};
++
+ int main(int argc, char ** argv) {
+     common_params params;
+     // Omni listens on all interfaces unless overridden by the environment or CLI.
+@@ -192,6 +289,21 @@
+     std::signal(SIGTERM, omni_signal_handler);
+ #endif
+ 
++    desktop_inference desktop;
++    svr.Post("/skydive/infer", [&](const httplib::Request &req, httplib::Response &res) {
++        const char *secret=std::getenv("SKYDIVE_RPC_TOKEN");
++        if (!secret || !*secret || req.get_header_value("X-Skydive")!=secret) {
++            res.status=403;
++            return;
++        }
++        try {
++            auto output=desktop.run(state,req.body);
++            res_ok(res,json{{"text",output}});
++        } catch(const std::exception &e) {
++            res.status=500;
++            res.set_content(format_error_response(e.what()).dump(),"application/json");
++        }
++    });
+     // GET /health
+     svr.Get("/health", [&](const httplib::Request &, httplib::Response & res) {
+         json health = {{"status", "ok"}, {"engine", "comni"}};

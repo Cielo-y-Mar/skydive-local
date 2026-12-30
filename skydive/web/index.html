@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skydive 控制台</title>
+<style>
+  :root {
+    --bg: #1e1e2e; --panel: #27273a; --border: #383850;
+    --fg: #cdd6f4; --dim: #a6adc8; --muted: #6c7086;
+    --green: #3dae5e; --red: #d94a4a; --amber: #e8a33d; --blue: #4a90d9;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  header .logo { font-size: 20px; }
+  header h1 { font-size: 16px; color: var(--dim); font-weight: 600; }
+  .pill {
+    margin-left: auto; padding: 4px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; background: #333;
+  }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px 20px; }
+  .left { flex: 1; min-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  .right { flex: 1.4; min-width: 380px; display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .card h2 { font-size: 13px; color: var(--dim); margin-bottom: 10px; font-weight: 600; }
+  select {background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:6px;}
+  textarea {
+    width: 100%; min-height: 88px; resize: vertical;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; font-size: 14px; font-family: inherit;
+  }
+  textarea:focus { outline: none; border-color: var(--blue); }
+  .btnrow { display: flex; gap: 10px; margin-top: 10px; }
+  button {
+    border: none; border-radius: 8px; padding: 10px 18px;
+    font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .start { background: var(--green); color: #fff; }
+  .stop  { background: var(--red);  color: #fff; }
+  .ghost { background: transparent; color: var(--dim); border: 1px solid var(--border); }
+  .status-detail { color: var(--dim); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  #preview-wrap { position: relative; flex: 1; }
+  #preview {
+    width: 100%; height: 100%; object-fit: contain;
+    background: #000; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .prevbar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
+  .prevbar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  #log { font-size: 12px; color: var(--muted); max-height: 120px; overflow-y: auto; line-height: 1.7; }
+  #log .t { color: var(--dim); }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border); color: var(--fg);
+    padding: 10px 22px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: opacity .25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  .devices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .devices label{min-width:0}
+  .devices select{width:100%;margin-top:5px}
+  .hint,.devices,.talk-options{color:var(--dim);font-size:12px;line-height:1.65}
+  .btnrow,.talk-options{flex-wrap:wrap;align-items:center}
+  .talk-options{display:flex;gap:12px;margin-top:8px}
+  #spoken{white-space:pre-wrap;max-height:90px;overflow:auto;overflow-wrap:anywhere;color:var(--fg);font-size:14px;line-height:1.6}
+  #camera-preview{max-width:100%;width:180px;max-height:120px;border-radius:8px;margin-top:6px}
+  #plan{font-size:13px;line-height:1.7;padding-left:22px;overflow-wrap:anywhere}
+  #plan li.active{color:#9ccfff}
+  #plan li.finished{color:#86d6a0}
+  .left{max-width:660px}
+  .right{min-height:320px}
+  #equipment{margin-top:8px;overflow-wrap:anywhere}
+  #equipment summary{cursor:pointer}
+  #device-state{color:var(--fg)}
+  #handoff-status{color:#9ccfff;white-space:pre-wrap;overflow-wrap:anywhere}
+  .btnrow{flex-wrap:wrap}
+  #talk-status{color:#9ccfff}
+  @media(max-width:860px){ main{flex-direction:column;padding:10px}.left,.right{min-width:0;max-width:none} }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">⡈</span>
+  <h1>Skydive 控制台</h1>
+  <span class="pill" id="status-pill">…</span>
+</header>
+
+<main>
+  <div class="left">
+    <div class="card">
+      <h2>语音与桌面助手 · Q3 <span id="talk-status" role="status">未连接</span></h2>
+      <div class="devices">
+        <label>麦克风<select id="mic"><option value="">系统默认</option></select></label>
+        <label>摄像头<select id="cam"><option value="off">关闭</option><option value="">系统默认</option></select></label>
+      </div>
+      <div class="btnrow">
+        <button class="start" id="talk">开始对话并允许操作</button>
+        <button class="ghost" id="devices">刷新设备</button>
+        <button class="ghost" id="grant">授权并列出设备</button>
+
+      </div>
+      <div class="hint" id="device-state" role="status"></div>
+      <details class="hint" id="equipment">
+        <summary id="device-count">检查设备</summary>
+        <div id="native-devices"></div><div id="device-tip"></div>
+      </details>
+      <div class="talk-options">
+        <meter id="level" min="0" max="0.12" value="0" aria-label="麦克风音量"></meter>
+        <button class="ghost" id="snap" disabled>相机单帧</button>
+        <button class="ghost" id="screen-once" disabled>看一次桌面</button>
+        <label><input id="continuous" type="checkbox" disabled> 相机每 5 秒一帧</label>
+      </div>
+      <video id="camera-preview" muted playsinline autoplay hidden></video>
+      <p class="hint">授权会短暂开启设备。相机默认关闭。对话时可以打断回复。</p>
+      <div id="spoken" aria-live="polite"></div>
+      <hr style="margin:14px 0;border:0;border-top:1px solid var(--border)">
+      <div class="btnrow">
+        <button class="ghost" id="task-stop" disabled>只停操作</button>
+        <span class="hint">也可以说“停止操作”。双击 Esc 停止当前桌面任务。</span>
+      </div>
+      <p class="hint" id="handoff-status" role="status">对话开启后，普通电脑任务由本机模型自行看屏幕并操作键鼠：打开应用、输入、点击、滚动、拖拽等。普通聊天不触发任务。请避免旁人声音。</p>
+      <label class="hint"><input type="checkbox" id="voice-cloud"> 复杂语音任务允许将任务文字发给 DeepSeek 规划（可能计费，失败回到本机）</label>
+      <h2>文字任务 · 以下设置只影响文字提交</h2>
+      <textarea id="task" placeholder="例如：打开记事本，写一段关于冬天的话并保存"></textarea>
+      <div class="btnrow">
+        <button class="start" id="btn-start">提交桌面任务</button>
+        <button class="stop"  id="btn-stop" disabled>■ 急停</button>
+        <button class="ghost" id="btn-refresh-preview">刷新画面</button>
+      </div>
+      <div class="btnrow" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);cursor:pointer">
+          <input type="checkbox" id="auto" checked> 模型接管
+        </label>
+        <select id="brain" aria-label="决策模型">
+          <option value="minicpm">MiniCPM-o 5.5 · Q3 本机</option>
+          <option value="strata">Strata · 原有服务</option>
+        </select>
+      </div>
+      <label style="display:block;margin-top:10px;font-size:13px">
+        <input type="checkbox" id="dry" checked> 文字任务单步演练（只显示建议，取消勾选后会操作电脑）
+      </label>
+      <div class="btnrow">
+        <label class="hint">规划
+          <select id="planner"><option value="local">仅本地 · 不调用 DeepSeek</option>
+          <option value="auto">自动 · 复杂任务用 DeepSeek</option>
+          <option value="deepseek">DeepSeek · 每次规划</option></select>
+        </label>
+      </div>
+      <p class="hint" id="policy">本地模式使用所选决策模型。文字任务可与语音对话同时进行。</p>
+      <ol id="plan"></ol>
+      <div class="status-detail" id="status-detail"></div>
+    </div>
+
+    <div class="card">
+      <h2>事件</h2>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="prevbar">
+      <label><input type="checkbox" id="live" checked> 实时预览（2.5s 刷新）</label>
+      <span id="prev-ts"></span>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview" alt="屏幕预览">
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS = {
+  idle: "#888888", guarding: "#4a90d9", listening: "#e8a33d",
+  armed: "#e8a33d", running: "#3dae5e", paused: "#e8a33d",
+  stopped: "#d94a4a", done: "#3dae5e",
+};
+const $ = (id) => document.getElementById(id);
+let lastStatus = "";
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function log(msg) {
+  const el = $("log");
+  const ts = new Date().toTimeString().slice(0, 8);
+  const entry = document.createElement("div");
+  entry.textContent = ts + "  " + msg;
+  el.prepend(entry);
+  while (el.children.length > 40) el.lastChild.remove();
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+  return r.json();
+}
+
+async function refreshStatus() {
+  try {
+    const st = await api("/api/status");
+    $("btn-start").disabled = !!st.running || !!window.transferring || (!!st.voice && !window.inTalk);
+    $("plan").replaceChildren(...(st.plan?.steps || []).map((text,i)=>{
+      const el=document.createElement("li");
+      el.textContent=text;
+      el.className=i<st.plan.current?"finished":i===st.plan.current?"active":"";
+      return el;
+    }));
+    const color = COLORS[st.status] || "#888";
+    const pill = $("status-pill");
+    pill.textContent = st.status;
+    pill.style.background = color;
+    pill.style.color = "#fff";
+    $("status-detail").textContent =
+      (st.detail || "") + (st.ts ? `  (${st.ts})` : "");
+    $("btn-stop").disabled = !window.transferring && !st.running && !st.voice && (st.status !== "armed" && st.status !== "running"
+      && st.status !== "guarding" && st.status !== "paused");
+    if (st.status !== lastStatus) {
+      log(`状态 → ${st.status} ${st.detail || ""}`);
+      lastStatus = st.status;
+    }
+  } catch (e) { log("状态获取失败: " + e.message); }
+}
+
+async function refreshPreview() {
+  try {
+    $("preview").src = "/api/preview?t=" + Date.now();
+    $("prev-ts").textContent = "更新于 " + new Date().toTimeString().slice(0, 8);
+  } catch (e) { /* capture error: keep old frame */ }
+}
+
+$("btn-stop").onclick = async () => {
+  try {
+    await api("/api/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Web 控制台急停" }),
+    });
+    toast("已请求急停");
+    log("用户点击急停");
+  } catch (e) { toast("急停失败: " + e.message); }
+};
+
+$("btn-refresh-preview").onclick = refreshPreview;
+
+// preload last saved command
+api("/api/command").then((r) => { if (r.command && !$("task").value) $("task").value = r.command; }).catch(() => {});
+
+setInterval(refreshStatus, 1000);
+setInterval(() => { if ($("live").checked) refreshPreview(); }, 2500);
+$("planner").onchange = () => {
+  $("policy").textContent = $("planner").value==="local"
+    ? "本地模式使用所选决策模型。文字任务可与语音对话同时进行。"
+    : "规划会把任务文字发给 DeepSeek，演练也可能计费。请勿填写隐私信息。鉴权失败时停止任务。";
+};
+refreshStatus();
+refreshPreview();
+</script>
+<script src="/talk.js"></script>
+</body>
+</html>
