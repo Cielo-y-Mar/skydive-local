@@ -20,5 +20,7 @@ obtain them from their upstream sources and comply with their licenses.
 - **DeepSeek API** — optional; not required for local operation. API usage is
   subject to the provider's terms.
 
-The MIT-NC license in this repository applies only to the original source code
-in this repository, not to third-party models, binaries, or upstream code.
+The MITNC-1.0 license in this repository applies only to the original source
+code in this repository, not to third-party models, binaries, or upstream code.
+License text adapted from the-shop/mitnc v1.0:
+https://github.com/the-shop/mitnc/blob/v1.0/LICENSE

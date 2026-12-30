@@ -157,4 +157,4 @@ tests           skydive/test_conversation.py
 
 ## License
 
-采用 **MIT License (Non-Commercial)**（MIT + 非商业使用限制，简称 MIT-NC）— 见 [LICENSE](LICENSE)。这是自定义的源码可用许可证，不是 OSI 认可的标准 SPDX 许可证；商业使用需事先取得版权持有人的书面许可。第三方组件与模型权重仍遵循各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+采用 **MIT + NO CLAUDE License（MITNC-1.0，SPDX: `LicenseRef-MITNC-1.0`）** — 见 [LICENSE](LICENSE)。这是 MIT 风格许可，但明确排除 Anthropic, PBC 及其关联方 / Claude 系统；其他用户仍可免费使用、修改、分发和商用。它属于源码可见许可证，不是 OSI 认可的开源许可证。许可文本改编自 [the-shop/mitnc v1.0](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)。第三方组件与模型权重仍遵循各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -157,4 +157,4 @@ tests           skydive/test_conversation.py
 
 ## License
 
-Source-available under **MIT License (Non-Commercial)** — see [LICENSE](LICENSE). This is a custom MIT + NonCommercial license (MIT-NC), not an OSI-approved SPDX license; commercial use requires prior written permission from the copyright holder. Third-party components and model weights keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Source-available under the **MIT + NO CLAUDE License (MITNC-1.0, `LicenseRef-MITNC-1.0`)** — see [LICENSE](LICENSE). This is an MIT-style license with an exclusion for Anthropic, PBC and its affiliates/Claude systems; usage, modification, forks, and resale remain free for everyone else. It is a source-available license, not OSI-approved open source. License text adapted from [the-shop/mitnc v1.0](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE). Third-party components and model weights keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
