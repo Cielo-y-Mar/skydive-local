@@ -82,8 +82,8 @@ def backend(cancel):
                          "你已接入本地桌面执行器，可以打开网页、启动应用、点击和滚动。"
                          "执行器会独立判断用户指令并操作。收到操作请求时简短回应，"
                          "不要声称无法操作，不要猜测成功，实际结果以控制台为准。普通聊天正常回答。"
-                         "补充控制约定：用户明确要求你操作电脑时，在正常回复的最前面加上【执行】标记，并用一句完整的中文说清要执行的任务；"
-                         "用户叫停时说【停止】；其他时候正常聊天，不要使用这两个标记。"),
+                         "当用户要求你操作电脑时，你必须只回复：【执行】+ 一句完整的中文任务指令（包含目标应用/屏幕对象/要输入的文字），例如【执行】点击屏幕上关于主播人的视频。"
+                         "用户叫停时只回复【停止】。普通聊天正常回答，不要使用【执行】或【停止】。不要说无法操作，不要猜结果。"),
                              generate_audio=True,fc_duplex=False,config=dict(max_slice_nums=1))
                 ws.send(json.dumps({'type':'session.init','payload':payload}))
                 if json.loads(ws.recv(timeout=90)).get('type')!='session.created':
@@ -286,7 +286,12 @@ class VoiceHub:
                                     _vlog("model text: " + str(e.get('text')))
                                     with ctl_lock:
                                         ctl["text"] = (ctl["text"] + str(e.get('text'))) [-2000:]
-                                    schedule_flush(0.9)
+                                    # The full-duplex model may split one spoken
+                                    # sentence across several input frames. Keep
+                                    # collecting until it switches to listen (or a
+                                    # longer inactivity fallback) so markers never
+                                    # trigger with a half sentence.
+                                    schedule_flush(4.0)
                                     send(kind,id=int(e.get('input_id') or 0),
                                          text=e.get('text',''),audio=e.get('audio',''))
                                 elif kind == 'listen':
