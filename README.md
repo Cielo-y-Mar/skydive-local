@@ -1,6 +1,6 @@
 # Skydive Local
 
-**English** | [简体中文](README.zh-CN.md)
+**English** | [简体中文](README.zh-CN.md) | [🤖 AI Agent Guide](README-AIAGENT.md)
 
 **A local, full-duplex voice + computer-use agent for Windows.**  
 Talk to your PC, let a local multimodal model hear you, see your screen, and operate real mouse/keyboard — while everything stays on your machine by default.

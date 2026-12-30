@@ -1,5 +1,7 @@
 # README-AIAGENT.md — 给 AI Agent 的自动安装指南
 
+[English](README.md) | [简体中文](README.zh-CN.md) | **🤖 AI Agent 专用**
+
 > **读者：** 在用户本机帮忙下载、安装、配置本项目的 AI Coding Agent（Claude Code、Codex、Cursor、DeepSeek 等）。
 > **目标：** 尽量少让用户手工操作，把项目安装到可启动、可验证的状态。
 > **不要跳过验证，不要假装下载成功，不要编造文件路径或命令结果。**

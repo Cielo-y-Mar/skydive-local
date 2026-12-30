@@ -1,6 +1,6 @@
 # Skydive Local
 
-[English](README.md) | **简体中文**
+[English](README.md) | **简体中文** | [🤖 AI Agent 专用指南](README-AIAGENT.md)
 
 **一个运行在 Windows 上的本地全双工语音 + Computer-Use 智能体。**  
 你可以直接对电脑说话，让本地多模态模型听见你、看懂屏幕，并通过真实的鼠标键盘操作电脑——默认情况下一切都在本机完成。
