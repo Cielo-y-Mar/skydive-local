@@ -5,7 +5,7 @@
 **A local, full-duplex voice + computer-use agent for Windows.**  
 Talk to your PC, let a local multimodal model hear you, see your screen, and operate real mouse/keyboard — while everything stays on your machine by default.
 
-> **Status: experimental preview (alpha).** The voice-control chain and computer-use loop are usable and covered by offline tests, but this is an actively evolving local-agent prototype. It is not a polished consumer product.
+> **Status: v2.0.0 experimental preview.** The voice-control chain, desktop floating front-end, and computer-use loop are usable and covered by offline tests, but this is still a local-agent prototype. It is not a polished consumer product.
 
 > **Want an AI agent to install it for you?** Give [README-AIAGENT.md](README-AIAGENT.md) to your AI coding agent; it contains step-by-step setup, download provenance rules, verification commands and troubleshooting for a 32GB RAM + RTX 4060 8GB machine.
 
