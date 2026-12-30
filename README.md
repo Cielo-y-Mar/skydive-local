@@ -7,6 +7,8 @@ Talk to your PC, let a local multimodal model hear you, see your screen, and ope
 
 > **Status: experimental preview (alpha).** The voice-control chain and computer-use loop are usable and covered by offline tests, but this is an actively evolving local-agent prototype. It is not a polished consumer product.
 
+> **Want an AI agent to install it for you?** Give [README-AIAGENT.md](README-AIAGENT.md) to your AI coding agent; it contains step-by-step setup, download provenance rules, verification commands and troubleshooting for a 32GB RAM + RTX 4060 8GB machine.
+
 ## Features
 
 - **Native full-duplex voice loop** — MiniCPM-o 5.5 Q3 (`omni-live`) receives raw microphone audio and speaks back directly. Whisper is **not** part of the main voice-control path.

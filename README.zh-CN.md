@@ -7,6 +7,8 @@
 
 > **状态：实验性预览版（alpha）。** 语音控制链和 computer-use 回路已经可用，并有离线测试覆盖；但这是一个仍在快速迭代的本地智能体原型，不是打磨完成的消费级产品。
 
+> **让 AI Agent 帮你下载和安装？** 把 [README-AIAGENT.md](README-AIAGENT.md) 交给你的 AI Coding Agent，里面有针对 32GB 内存 + RTX 4060 8GB 的分步安装指令、下载来源、验证命令和故障处理。
+
 ## 功能特性
 
 - **原生全双工语音回路**：MiniCPM-o 5.5 Q3（`omni-live`）直接接收麦克风原始音频并原生语音回复。主语音控制流程中**不使用 Whisper**。
