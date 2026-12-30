@@ -182,6 +182,23 @@ Then open <http://127.0.0.1:8765>, press `Ctrl+F5`, click **开始对话并允�
 
 `start.cmd` is a convenience launcher for Windows.
 
+### Desktop floating front-end (optional)
+
+The web console stays available, and you can additionally use the native desktop overlay:
+
+```powershell
+python -X utf8 -m skydive.desktop_ui
+```
+
+or double-click `start-desktop.cmd` at the repository root. It starts/reuses the local `webapp` backend in the background (without opening a browser) and shows:
+
+- **Top floating input bar**: text input on the left; **语音** (Voice) and **发送** (Send) buttons on the right.
+  - **语音**: joins the existing full-duplex voice session for continuous speech; click again to stop.
+  - **发送** / Enter: submits the typed text as one task to the same runner.
+- **Bottom-right output panel**: out of the way of your main work, showing model reply text, the model-decided computer task, and execution results (`操作已完成`, `操作已停止`, `操作未完成` plus a detailed summary).
+- Drag the bar by `⋮⋮`; right-click the bar to quit; `Ctrl+Q` also exits.
+- Voice reuses the existing VoiceHub full-duplex path; typed tasks reuse `/api/start` and the `computer_use` runner; the web console remains intact.
+
 ### Expected local layout
 
 The code reads paths from environment variables (`.env` is loaded by `start.cmd`; export variables manually if you launch Python directly):

@@ -223,8 +223,9 @@ class Handler(BaseHTTPRequestHandler):
         pkg_root = Path(__file__).resolve().parent.parent
         subprocess.Popen([sys.executable, "-m", "skydive.cli", "guard"],
                          cwd=str(pkg_root), creationflags=DETACHED)
-        subprocess.Popen([sys.executable, "-m", "skydive.cli", "overlay", command],
-                         cwd=str(pkg_root), creationflags=DETACHED)
+        if payload.get("frontend") != "desktop":
+            subprocess.Popen([sys.executable, "-m", "skydive.cli", "overlay", command],
+                             cwd=str(pkg_root), creationflags=DETACHED)
         auto = bool(payload.get("auto"))
         if auto:
             args = [sys.executable, "-m", "skydive.runner", "--planner", mode, "--brain", brain]
